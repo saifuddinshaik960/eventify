@@ -1,0 +1,17 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+demo-data.json
+backend/demo-data.json
+*.demo.json
+reference/
+stitch-export/
+
+HANDOFF.md
