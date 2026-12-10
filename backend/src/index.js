@@ -1,6 +1,8 @@
 import 'dotenv/config';
+import path from 'node:path';
 import { createPgPool, initDb, initPgDb } from './db.js';
 import { createApp } from './app.js';
+import { seedDemo } from './services/demo.js';
 
 const PORT = process.env.PORT || 3001;
 const JWT_SECRET = process.env.JWT_SECRET;
@@ -31,12 +33,28 @@ if (POSTGRES_URL.trim()) {
   db = initDb();
 }
 
+const demoModeEnabled = String(process.env.DEMO_MODE).toLowerCase() === 'true';
+if (demoModeEnabled && typeof db?.prepare === 'function') {
+  const demoFile =
+    process.env.DEMO_DATA_FILE || path.resolve(import.meta.dirname, '..', 'demo-data.json');
+  try {
+    const seedResult = seedDemo({ db, filePath: demoFile });
+    console.log(
+      seedResult.seeded
+        ? `Demo seed counts: ${JSON.stringify(seedResult.counts)}`
+        : seedResult.message
+    );
+  } catch (err) {
+    console.error('Demo seed failed on startup:', err.message);
+  }
+}
+
 const app = createApp({
   db,
   jwtSecret: JWT_SECRET || 'dev-only-secret',
   appName: process.env.APP_NAME || '',
   corsOrigin: process.env.CORS_ORIGIN || '',
-  demoMode: process.env.DEMO_MODE === 'true',
+  demoMode: demoModeEnabled,
   geminiApiKey: process.env.GEMINI_API_KEY || '',
   geminiModel: process.env.GEMINI_MODEL || 'gemini-3.6-flash',
   razorpayKeyId: process.env.RAZORPAY_KEY_ID || '',
