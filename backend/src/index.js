@@ -1,9 +1,10 @@
 import 'dotenv/config';
-import { initDb } from './db.js';
+import { createPgPool, initDb, initPgDb } from './db.js';
 import { createApp } from './app.js';
 
 const PORT = process.env.PORT || 3001;
 const JWT_SECRET = process.env.JWT_SECRET;
+const POSTGRES_URL = process.env.DATABASE_URL || process.env.POSTGRES_URL || '';
 
 if (!JWT_SECRET) {
   if (process.env.NODE_ENV === 'production') {
@@ -21,7 +22,15 @@ if (!process.env.RAZORPAY_KEY_ID || !process.env.RAZORPAY_KEY_SECRET) {
   console.warn('! Razorpay keys missing: paid events will fail until .env is filled');
 }
 
-const db = initDb();
+let db;
+if (POSTGRES_URL.trim()) {
+  const pool = createPgPool(POSTGRES_URL);
+  db = await initPgDb(pool);
+  console.log('Connected to PostgreSQL database');
+} else {
+  db = initDb();
+}
+
 const app = createApp({
   db,
   jwtSecret: JWT_SECRET || 'dev-only-secret',
@@ -32,8 +41,17 @@ const app = createApp({
   geminiModel: process.env.GEMINI_MODEL || 'gemini-3.6-flash',
   razorpayKeyId: process.env.RAZORPAY_KEY_ID || '',
   razorpayKeySecret: process.env.RAZORPAY_KEY_SECRET || '',
+  razorpayWebhookSecret: process.env.RAZORPAY_WEBHOOK_SECRET || '',
 });
 
-app.listen(PORT, () => {
+const server = app.listen(PORT, () => {
   console.log(`API listening on http://localhost:${PORT}`);
 });
+
+const shutdown = async () => {
+  server.close();
+  await db?.close?.();
+  process.exit(0);
+};
+process.on('SIGINT', shutdown);
+process.on('SIGTERM', shutdown);

@@ -153,19 +153,20 @@ export default function Landing() {
               </button>
             </div>
 
-            {categories.length > 0 && (
-              <div className="flex flex-wrap gap-2" role="group" aria-label="Event categories">
-                {categories.map((cat) => (
-                  <Link
-                    key={cat}
-                    to={`/explore?q=${encodeURIComponent(cat)}`}
-                    className="filter-pill no-underline"
-                  >
-                    {cat}
-                  </Link>
-                ))}
-              </div>
-            )}
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Quick filters and categories">
+              <Link to="/explore?price=free" className="filter-pill no-underline">
+                Free events
+              </Link>
+              {categories.map((cat) => (
+                <Link
+                  key={cat}
+                  to={`/explore?q=${encodeURIComponent(cat)}`}
+                  className="filter-pill no-underline"
+                >
+                  {cat}
+                </Link>
+              ))}
+            </div>
           </form>
         </div>
       </section>

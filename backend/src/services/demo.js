@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import bcrypt from 'bcryptjs';
-import { clean } from '../lib/validation.js';
+import { clean, validateCustomFields } from '../lib/validation.js';
 
 const BCRYPT_ROUNDS = 10;
 
@@ -164,12 +164,32 @@ export function seedDemo({ db, filePath }) {
         throw new Error(`Demo event organizer not found: ${orgEmail}`);
       }
 
+      const startsIso = new Date(startsMs).toISOString();
+      const endsIso = new Date(endsMs).toISOString();
+      let customFieldsJson = '[]';
+      if (ev.custom_fields !== undefined) {
+        const cfCheck = validateCustomFields(ev.custom_fields);
+        if (!cfCheck.valid) {
+          throw new Error(`Invalid custom_fields on demo event ${name}: ${cfCheck.error}`);
+        }
+        customFieldsJson = JSON.stringify(cfCheck.fields);
+      }
+      const existingEvent = db
+        .prepare(
+          'SELECT id FROM events WHERE college_id = ? AND name = ? AND starts_at = ?'
+        )
+        .get(orgRow.college_id, name, startsIso);
+      if (existingEvent) {
+        eventIdByKey.set(name.toLowerCase(), existingEvent.id);
+        continue;
+      }
+
       const res = db
         .prepare(
           `INSERT INTO events (
             college_id, organizer_id, name, description, category, venue,
-            starts_at, ends_at, price, capacity, cover_image, is_demo
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`
+            starts_at, ends_at, price, capacity, cover_image, custom_fields, is_demo
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`
         )
         .run(
           orgRow.college_id,
@@ -178,11 +198,12 @@ export function seedDemo({ db, filePath }) {
           clean(ev.description),
           clean(ev.category),
           venue,
-          new Date(startsMs).toISOString(),
-          new Date(endsMs).toISOString(),
+          startsIso,
+          endsIso,
           price,
           capacity,
-          clean(ev.cover_image) || null
+          clean(ev.cover_image) || null,
+          customFieldsJson
         );
       eventIdByKey.set(name.toLowerCase(), Number(res.lastInsertRowid));
       insertedEvents += 1;
@@ -200,7 +221,7 @@ export function seedDemo({ db, filePath }) {
         ? reg.verification
         : 'pending';
 
-      db.prepare(
+      const regRes = db.prepare(
         `INSERT OR IGNORE INTO registrations (
           event_id, user_id, status, verification, student_name, id_card_name,
           student_college, college_id_number, college_address, amount,
@@ -220,7 +241,7 @@ export function seedDemo({ db, filePath }) {
         clean(reg.ticket_code) || null,
         reg.checked_in ? 1 : 0
       );
-      insertedRegistrations += 1;
+      insertedRegistrations += regRes.changes;
     }
 
     return {

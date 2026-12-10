@@ -103,15 +103,15 @@ export function ErrorState({ message, onRetry }) {
 
 export function StatusBadge({ label, tone = 'neutral' }) {
   const tones = {
-    ok: 'bg-success-tint text-on-success-tint border-success/20',
-    error: 'bg-error-tint text-error border-error/20',
-    dark: 'bg-primary-deep text-on-primary-deep border-transparent',
-    neutral: 'bg-paper-end text-ink border-outline-variant',
+    ok: 'bg-success-tint text-on-success-tint border-success',
+    error: 'bg-error-tint text-error border-error',
+    dark: 'bg-primary-deep text-on-primary-deep border-ink',
+    neutral: 'bg-paper-end text-ink border-ink',
   };
 
   return (
     <span
-      className={`inline-flex items-center px-2.5 py-0.5 rounded-full border text-label-md whitespace-nowrap ${
+      className={`inline-flex items-center px-2.5 py-0.5 rounded-full border-2 text-label-md whitespace-nowrap ${
         tones[tone] || tones.neutral
       }`}
     >

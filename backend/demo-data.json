@@ -1,0 +1,250 @@
+{
+  "colleges": [
+    {
+      "name": "IIT Madras",
+      "city": "Chennai",
+      "state": "Tamil Nadu",
+      "website": "https://www.iitm.ac.in",
+      "contact_phone": ""
+    },
+    {
+      "name": "IIIT Hyderabad",
+      "city": "Hyderabad",
+      "state": "Telangana",
+      "website": "https://www.iiit.ac.in",
+      "contact_phone": ""
+    },
+    {
+      "name": "SRM Institute of Science and Technology",
+      "city": "Chennai",
+      "state": "Tamil Nadu",
+      "website": "https://www.srmist.edu.in",
+      "contact_phone": ""
+    },
+    {
+      "name": "NIT Trichy",
+      "city": "Tiruchirappalli",
+      "state": "Tamil Nadu",
+      "website": "https://www.nitt.edu",
+      "contact_phone": ""
+    },
+    {
+      "name": "BITS Pilani",
+      "city": "Pilani",
+      "state": "Rajasthan",
+      "website": "https://www.bits-pilani.ac.in",
+      "contact_phone": ""
+    },
+    {
+      "name": "Narayana Engineering College (Autonomous)",
+      "city": "Nellore",
+      "state": "Andhra Pradesh",
+      "website": "https://www.necn.ac.in",
+      "contact_phone": ""
+    }
+  ],
+  "organizers": [
+    {
+      "name": "Saarang Cultural Desk",
+      "email": "saarang@iitm-demo.local",
+      "password": "DemoEvents2026",
+      "phone": "",
+      "college_name": "IIT Madras"
+    },
+    {
+      "name": "E-Cell & Art Society Desk",
+      "email": "megathonx@iiith-demo.local",
+      "password": "DemoEvents2026",
+      "phone": "",
+      "college_name": "IIIT Hyderabad"
+    },
+    {
+      "name": "SIH Ramapuram Desk",
+      "email": "sih2026@srm-demo.local",
+      "password": "DemoEvents2026",
+      "phone": "",
+      "college_name": "SRM Institute of Science and Technology"
+    },
+    {
+      "name": "Festember Core Team",
+      "email": "festember@nitt-demo.local",
+      "password": "DemoEvents2026",
+      "phone": "",
+      "college_name": "NIT Trichy"
+    },
+    {
+      "name": "BITSOLOGY Editorial Desk",
+      "email": "bitsology@bits-demo.local",
+      "password": "DemoEvents2026",
+      "phone": "",
+      "college_name": "BITS Pilani"
+    },
+    {
+      "name": "GDG & NECN Coding Club",
+      "email": "buildathon@necn-demo.local",
+      "password": "DemoEvents2026",
+      "phone": "",
+      "college_name": "Narayana Engineering College (Autonomous)"
+    }
+  ],
+  "participants": [],
+  "events": [
+    {
+      "name": "Saarang '26",
+      "description": "IIT Madras annual cultural festival featuring pro-shows, live concerts, and inter-college performances at Open Air Theatre.",
+      "category": "Cultural",
+      "venue": "Open Air Theatre, IIT Madras",
+      "starts_at": "2026-12-18T17:00:00+05:30",
+      "ends_at": "2026-12-22T22:30:00+05:30",
+      "price": 350,
+      "capacity": 500,
+      "cover_image": "/posters/saarang-26.png",
+      "organizer_email": "saarang@iitm-demo.local",
+      "custom_fields": [
+        {
+          "id": "pass_tier",
+          "label": "Show Night Preference",
+          "type": "select",
+          "required": true,
+          "placeholder": "",
+          "options": ["Popular Night", "EDM Night", "Rock & Classical", "All Days Pass"]
+        }
+      ]
+    },
+    {
+      "name": "MegathonX — Join The Singularity",
+      "description": "Flagship hackathon by E-Cell IIIT Hyderabad with Art Society as creative partner, bringing builders together to solve frontier engineering challenges.",
+      "category": "Hackathon",
+      "venue": "IIIT Hyderabad Campus",
+      "starts_at": "2026-12-15T09:00:00+05:30",
+      "ends_at": "2026-12-16T20:00:00+05:30",
+      "price": 200,
+      "capacity": 300,
+      "cover_image": "/posters/megathon-x.png",
+      "organizer_email": "megathonx@iiith-demo.local",
+      "custom_fields": [
+        {
+          "id": "team_name",
+          "label": "Team Name",
+          "type": "text",
+          "required": true,
+          "placeholder": "e.g. Singularity Devs",
+          "options": []
+        },
+        {
+          "id": "github_url",
+          "label": "GitHub Repository / Profile",
+          "type": "url",
+          "required": true,
+          "placeholder": "https://github.com/team",
+          "options": []
+        }
+      ]
+    },
+    {
+      "name": "Internal Hackathon for Smart India Hackathon 2026",
+      "description": "Campus selection round organized by SRM Institute of Science and Technology, Faculty of Engineering & Technology, Ramapuram for Smart India Hackathon 2026.",
+      "category": "Hackathon",
+      "venue": "Faculty of Engineering & Technology, Ramapuram",
+      "starts_at": "2026-12-13T09:00:00+05:30",
+      "ends_at": "2026-12-13T18:30:00+05:30",
+      "price": 0,
+      "capacity": 400,
+      "cover_image": "/posters/sih-2026-srm.jpg",
+      "organizer_email": "sih2026@srm-demo.local",
+      "custom_fields": [
+        {
+          "id": "sih_theme",
+          "label": "SIH Problem Theme",
+          "type": "select",
+          "required": true,
+          "placeholder": "",
+          "options": ["Smart Automation", "MedTech / BioTech", "Clean & Green Tech", "Fintech & Security"]
+        },
+        {
+          "id": "team_size",
+          "label": "Team Members Count",
+          "type": "number",
+          "required": true,
+          "placeholder": "6",
+          "options": []
+        }
+      ]
+    },
+    {
+      "name": "Festember",
+      "description": "NIT Trichy's flagship cultural extravaganza featuring pro-night main stage performances, music, dance, and dramatics.",
+      "category": "Cultural",
+      "venue": "Main Stage Arena, NIT Trichy",
+      "starts_at": "2026-12-20T17:30:00+05:30",
+      "ends_at": "2026-12-23T22:30:00+05:30",
+      "price": 300,
+      "capacity": 600,
+      "cover_image": "/posters/festember-nit-trichy.jpg",
+      "organizer_email": "festember@nitt-demo.local",
+      "custom_fields": [
+        {
+          "id": "club_interest",
+          "label": "Primary Interest",
+          "type": "select",
+          "required": false,
+          "placeholder": "",
+          "options": ["Pro-Nights", "Music & Bands", "Dance & Dramatics", "Literary & Arts"]
+        }
+      ]
+    },
+    {
+      "name": "BITSOLOGY Version 2.10",
+      "description": "The Clubs & Chronicles showcase at BITS Pilani celebrating student societies, music acts, hackathon winners, and campus culture.",
+      "category": "Fest",
+      "venue": "Student Activity Centre, BITS Pilani",
+      "starts_at": "2026-12-17T11:00:00+05:30",
+      "ends_at": "2026-12-17T21:00:00+05:30",
+      "price": 150,
+      "capacity": 350,
+      "cover_image": "/posters/bitsology-2-10.jpg",
+      "organizer_email": "bitsology@bits-demo.local",
+      "custom_fields": [
+        {
+          "id": "club_affiliation",
+          "label": "Club or Society Name",
+          "type": "text",
+          "required": false,
+          "placeholder": "Optional club name",
+          "options": []
+        }
+      ]
+    },
+    {
+      "name": "Build-A-Thon — 24 Hour National Level Hackathon",
+      "description": "Concept to Creation 24-hour national level hackathon hosted by the Department of CSE & Allied under GDG on Campus NECN in association with NECN Coding Club.",
+      "category": "Hackathon",
+      "venue": "CSE & Allied Block, NECN Nellore",
+      "starts_at": "2026-12-10T09:00:00+05:30",
+      "ends_at": "2026-12-11T21:00:00+05:30",
+      "price": 150,
+      "capacity": 250,
+      "cover_image": "/posters/build-a-thon-necn.jpg",
+      "organizer_email": "buildathon@necn-demo.local",
+      "custom_fields": [
+        {
+          "id": "team_name",
+          "label": "Team Name",
+          "type": "text",
+          "required": true,
+          "placeholder": "2-4 members per team",
+          "options": []
+        },
+        {
+          "id": "team_size",
+          "label": "Team Size (2–4 members)",
+          "type": "number",
+          "required": true,
+          "placeholder": "2 to 4",
+          "options": []
+        }
+      ]
+    }
+  ],
+  "registrations": []
+}

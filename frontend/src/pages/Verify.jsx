@@ -6,6 +6,7 @@ import { api } from '../lib/api.js';
 import { DECLARATION_POINTS } from '../lib/declaration.js';
 import { formatInr } from '../lib/format.js';
 import { shrinkImageToJpeg } from '../lib/imageResize.js';
+import { validateCustomResponsesInput } from '../lib/validation.js';
 import { TicketCard } from '../components/TicketCard.jsx';
 import {
   ErrorState,
@@ -13,7 +14,12 @@ import {
   StatusBadge,
 } from '../components/StatePanels.jsx';
 
-const STEPS = ['Verify ID', 'Organizer check', 'Pay', 'Ticket'];
+const STEPS = [
+  'Student & Custom Fields',
+  'Gemini AI ID Check',
+  'Razorpay UPI',
+  'EVF QR Admit Card',
+];
 
 function loadRazorpayCheckout() {
   return new Promise((resolve, reject) => {
@@ -52,6 +58,7 @@ export default function Verify() {
     college_id_number: '',
     college_address: '',
   });
+  const [customResponses, setCustomResponses] = useState({});
   const [photo, setPhoto] = useState('');
   const [agreed, setAgreed] = useState(false);
 
@@ -64,6 +71,9 @@ export default function Verify() {
       college_id_number: reg.college_id_number || '',
       college_address: reg.college_address || '',
     });
+    if (reg.custom_responses && typeof reg.custom_responses === 'object') {
+      setCustomResponses(reg.custom_responses);
+    }
   };
 
   const applyState = (evData, regData, signal) => {
@@ -150,6 +160,15 @@ export default function Verify() {
       return;
     }
 
+    const customCheck = validateCustomResponsesInput(
+      customResponses,
+      event?.custom_fields || []
+    );
+    if (!customCheck.valid) {
+      setActionError(customCheck.error);
+      return;
+    }
+
     setActionError('');
     setChecking(true);
     try {
@@ -157,6 +176,7 @@ export default function Verify() {
         method: 'POST',
         body: {
           ...form,
+          custom_responses: customCheck.responses,
           id_card_image: photo,
           accept_declaration: true,
         },
@@ -197,7 +217,7 @@ export default function Verify() {
           email: user?.email || '',
           contact: user?.phone || '',
         },
-        theme: { color: '#FFD84D' },
+        theme: { color: '#84CC16' },
         handler: async (response) => {
           try {
             const verified = await api('/payments/verify', {
@@ -494,6 +514,136 @@ export default function Verify() {
               />
             )}
           </div>
+
+          {Array.isArray(event?.custom_fields) && event.custom_fields.length > 0 && (
+            <section
+              aria-labelledby="custom-questions-heading"
+              className="rounded-md border-2 border-ink bg-surface-container p-5 flex flex-col gap-4"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 id="custom-questions-heading" className="text-card-title text-ink m-0">
+                  Organizer questions
+                </h3>
+                <StatusBadge
+                  label={`${event.custom_fields.length} ${event.custom_fields.length === 1 ? 'field' : 'fields'}`}
+                  tone="dark"
+                />
+              </div>
+
+              {event.custom_fields.map((field) => {
+                const inputId = `cf-${field.id}`;
+                const val = customResponses[field.id];
+
+                if (field.type === 'checkbox') {
+                  return (
+                    <label
+                      key={field.id}
+                      htmlFor={inputId}
+                      className="flex items-start gap-3 cursor-pointer"
+                    >
+                      <input
+                        id={inputId}
+                        type="checkbox"
+                        checked={Boolean(val)}
+                        onChange={(e) =>
+                          setCustomResponses((prev) => ({
+                            ...prev,
+                            [field.id]: e.target.checked,
+                          }))
+                        }
+                        className="mt-1 h-4 w-4"
+                      />
+                      <span className="text-label-md text-ink">
+                        {field.label}
+                        {field.required ? ' *' : ' (optional)'}
+                      </span>
+                    </label>
+                  );
+                }
+
+                return (
+                  <div key={field.id} className="flex flex-col gap-1">
+                    <label htmlFor={inputId} className="text-label-md text-ink">
+                      {field.label}
+                      {field.required ? ' *' : ' (optional)'}
+                    </label>
+                    {field.type === 'textarea' ? (
+                      <textarea
+                        id={inputId}
+                        rows={3}
+                        maxLength={500}
+                        required={Boolean(field.required)}
+                        value={typeof val === 'string' ? val : ''}
+                        onChange={(e) =>
+                          setCustomResponses((prev) => ({
+                            ...prev,
+                            [field.id]: e.target.value,
+                          }))
+                        }
+                        placeholder={field.placeholder || ''}
+                        className="input-field"
+                      />
+                    ) : field.type === 'select' ? (
+                      <select
+                        id={inputId}
+                        required={Boolean(field.required)}
+                        value={typeof val === 'string' ? val : ''}
+                        onChange={(e) =>
+                          setCustomResponses((prev) => ({
+                            ...prev,
+                            [field.id]: e.target.value,
+                          }))
+                        }
+                        className="input-field"
+                      >
+                        <option value="">Choose an option</option>
+                        {(field.options || []).map((opt) => (
+                          <option key={opt} value={opt}>
+                            {opt}
+                          </option>
+                        ))}
+                      </select>
+                    ) : field.type === 'number' ? (
+                      <input
+                        id={inputId}
+                        type="number"
+                        step="any"
+                        required={Boolean(field.required)}
+                        value={val === undefined || val === null ? '' : String(val)}
+                        onChange={(e) =>
+                          setCustomResponses((prev) => ({
+                            ...prev,
+                            [field.id]: e.target.value,
+                          }))
+                        }
+                        onWheel={(e) => e.currentTarget.blur()}
+                        placeholder={field.placeholder || ''}
+                        className="input-field"
+                      />
+                    ) : (
+                      <input
+                        id={inputId}
+                        type={field.type === 'url' ? 'url' : 'text'}
+                        maxLength={500}
+                        required={Boolean(field.required)}
+                        value={typeof val === 'string' ? val : ''}
+                        onChange={(e) =>
+                          setCustomResponses((prev) => ({
+                            ...prev,
+                            [field.id]: e.target.value,
+                          }))
+                        }
+                        placeholder={
+                          field.placeholder || (field.type === 'url' ? 'https://' : '')
+                        }
+                        className="input-field"
+                      />
+                    )}
+                  </div>
+                );
+              })}
+            </section>
+          )}
 
           <section
             aria-labelledby="declaration-heading"

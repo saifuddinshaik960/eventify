@@ -171,6 +171,11 @@ test('seedDemo and clearDemo remove only demo rows and dependent records while p
     assert.equal(seeded.seeded, true);
     assert.deepEqual(seeded.counts, { colleges: 1, users: 2, events: 1, registrations: 1 });
 
+    // Running seedDemo a second time is idempotent and inserts zero duplicates
+    const reseeded = seedDemo({ db, filePath: demoFile });
+    assert.equal(reseeded.seeded, true);
+    assert.deepEqual(reseeded.counts, { colleges: 0, users: 0, events: 0, registrations: 0 });
+
     // Cross-dependencies: real user registered on demo event & demo user registered on real event
     const demoEvent = db.prepare('SELECT id FROM events WHERE is_demo = 1').get();
     const demoUser = db.prepare("SELECT id FROM users WHERE email = 'demostu@test.local'").get();

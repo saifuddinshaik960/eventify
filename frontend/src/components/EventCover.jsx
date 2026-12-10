@@ -14,8 +14,8 @@ export function EventCover({
   }, [src]);
 
   const frameClass = flush
-    ? `aspect-video w-full overflow-hidden border-b border-outline-variant bg-surface-dark ${className}`
-    : `aspect-video w-full overflow-hidden rounded-md border border-outline-variant bg-surface-dark ${className}`;
+    ? `aspect-video w-full overflow-hidden border-b-2 border-ink bg-surface-dark ${className}`
+    : `aspect-video w-full overflow-hidden rounded-md border-2 border-ink bg-surface-dark ${className}`;
 
   if (src && !failed) {
     return (
@@ -25,7 +25,7 @@ export function EventCover({
           alt={alt}
           loading="lazy"
           onError={() => setFailed(true)}
-          className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+          className="w-full h-full object-cover transition-transform duration-200 group-hover:scale-[1.03]"
         />
       </div>
     );
@@ -35,18 +35,26 @@ export function EventCover({
     <div
       role="img"
       aria-label={alt}
-      className={`${frameClass} relative bg-gradient-to-br from-[#0B0D12] via-[#1C1F2A] to-[#2B3040] flex items-center justify-center`}
+      className={`${frameClass} relative bg-surface-dark flex items-center justify-center`}
     >
-      <div
+      <svg
         aria-hidden="true"
-        className="pointer-events-none absolute -top-10 -right-10 w-36 h-36 rounded-full border border-highlighter/30 bg-highlighter/10"
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -bottom-12 -left-8 w-32 h-32 rounded-full bg-highlighter/10"
-      />
+        viewBox="0 0 640 360"
+        preserveAspectRatio="xMidYMid slice"
+        className="absolute inset-0 w-full h-full"
+      >
+        <defs>
+          <pattern id="zine-grid" width="32" height="32" patternUnits="userSpaceOnUse">
+            <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#27272A" strokeWidth="1.5" />
+          </pattern>
+        </defs>
+        <rect width="640" height="360" fill="#111111" />
+        <rect width="640" height="360" fill="url(#zine-grid)" />
+        <circle cx="540" cy="68" r="78" fill="#84CC16" fillOpacity="0.22" stroke="#84CC16" strokeWidth="2" />
+        <rect x="34" y="254" width="116" height="68" rx="8" fill="#16A34A" fillOpacity="0.22" stroke="#16A34A" strokeWidth="2" />
+      </svg>
       <span
-        className={`relative rounded-full border border-outline-dark bg-surface-dark/90 text-heading-dark font-semibold ${
+        className={`relative rounded-md border-2 border-ink bg-paper text-ink font-bold shadow-zine-sm ${
           compact ? 'px-2 py-0.5 text-[11px]' : 'px-3.5 py-1 text-label-md'
         }`}
       >

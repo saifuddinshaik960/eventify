@@ -1,10 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import http from 'node:http';
-import { Duplex } from 'node:stream';
 import { initDb } from '../src/db.js';
 import { createApp } from '../src/app.js';
 import { createRateLimiter } from '../src/middleware/rateLimit.js';
+import { createRawRequester } from './helpers/httpRequester.js';
 
 const TEST_SECRET = 'test-only-jwt-secret-value';
 
@@ -17,70 +16,7 @@ async function startTestServer({ nowFn } = {}) {
     nowFn,
   });
 
-  async function req(urlPath, { method = 'GET', token, body } = {}) {
-    const payload = body !== undefined ? JSON.stringify(body) : '';
-    const socket = new Duplex({
-      read() {},
-      write(_chunk, _enc, cb) {
-        cb();
-      },
-    });
-    socket.remoteAddress = '127.0.0.1';
-
-    const incoming = new http.IncomingMessage(socket);
-    incoming.method = method;
-    incoming.url = urlPath;
-    incoming.headers = {
-      host: 'localhost',
-      ...(body !== undefined
-        ? {
-            'content-type': 'application/json',
-            'content-length': String(Buffer.byteLength(payload)),
-          }
-        : {}),
-      ...(token ? { authorization: `Bearer ${token}` } : {}),
-    };
-    if (payload) incoming.push(payload);
-    incoming.push(null);
-
-    const res = new http.ServerResponse(incoming);
-    const chunks = [];
-    const origWrite = res.write.bind(res);
-    const origEnd = res.end.bind(res);
-
-    const finished = new Promise((resolve) => {
-      res.write = (chunk, encoding, cb) => {
-        if (chunk) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk, encoding));
-        return origWrite(chunk, encoding, cb);
-      };
-      res.end = (chunk, encoding, cb) => {
-        if (chunk) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk, encoding));
-        const ret = origEnd(chunk, encoding, cb);
-        resolve();
-        return ret;
-      };
-    });
-
-    app.handle(incoming, res, (err) => {
-      if (err) {
-        res.statusCode = err.status || 500;
-        res.end(JSON.stringify({ error: err.message }));
-      }
-    });
-
-    await finished;
-    const text = Buffer.concat(chunks).toString('utf8');
-    let json = null;
-    try {
-      json = JSON.parse(text);
-    } catch {
-      json = null;
-    }
-
-    return { status: res.statusCode, json };
-  }
-
-  return { db, req, close: async () => db.close() };
+  return { db, req: createRawRequester(app), close: async () => db.close() };
 }
 
 test('GET /api/public/events requires no login, caps at 10 results, excludes Past, and returns only R18 safe fields', async () => {

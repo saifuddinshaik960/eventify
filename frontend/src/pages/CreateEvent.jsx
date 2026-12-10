@@ -3,6 +3,8 @@ import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../lib/api.js';
 import { shrinkImageToJpeg } from '../lib/imageResize.js';
 import { EVENT_CATEGORIES, normalizeCategory } from '../lib/format.js';
+import { validateCustomFieldsInput } from '../lib/validation.js';
+import { CustomFieldsBuilder } from '../components/CustomFieldsBuilder.jsx';
 
 export default function CreateEvent() {
   const navigate = useNavigate();
@@ -17,6 +19,7 @@ export default function CreateEvent() {
     capacity: '100',
   });
   const [coverImage, setCoverImage] = useState('');
+  const [customFields, setCustomFields] = useState([]);
   const [createdEventId, setCreatedEventId] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -61,6 +64,12 @@ export default function CreateEvent() {
       return;
     }
 
+    const cfCheck = validateCustomFieldsInput(customFields);
+    if (!cfCheck.valid) {
+      setError(cfCheck.error);
+      return;
+    }
+
     setBusy(true);
     try {
       let targetEventId = createdEventId;
@@ -76,6 +85,7 @@ export default function CreateEvent() {
             capacity: capNum,
             starts_at: new Date(startsMs).toISOString(),
             ends_at: new Date(endsMs).toISOString(),
+            custom_fields: cfCheck.fields,
             ...(coverImage ? { cover_image: coverImage } : {}),
           },
         });
@@ -289,6 +299,17 @@ export default function CreateEvent() {
                 </p>
               )}
             </div>
+          </section>
+
+          <section aria-label="Custom registration fields" className="flex flex-col gap-3 pt-5 border-t border-outline-variant">
+            <h2 className="text-label-md uppercase tracking-wide text-body-light m-0">
+              4. Registration questions (optional)
+            </h2>
+            <CustomFieldsBuilder
+              fields={customFields}
+              onChange={setCustomFields}
+              idPrefix="ev-cf"
+            />
           </section>
 
           {error && (

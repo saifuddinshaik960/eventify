@@ -1,77 +1,16 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import http from 'node:http';
-import { Duplex } from 'node:stream';
 import { initDb } from '../src/db.js';
 import { createApp } from '../src/app.js';
 import { createRateLimiter } from '../src/middleware/rateLimit.js';
+import { createRawRequester } from './helpers/httpRequester.js';
 
 const TEST_SECRET = 'hardening-test-jwt-secret';
 const SAMPLE_JPEG = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/';
-
-async function createRawRequester(app) {
-  return async function rawReq(urlPath, { method = 'GET', headers = {}, rawBody } = {}) {
-    const socket = new Duplex({
-      read() {},
-      write(_chunk, _enc, cb) {
-        cb();
-      },
-    });
-    socket.remoteAddress = '127.0.0.1';
-
-    const incoming = new http.IncomingMessage(socket);
-    incoming.method = method;
-    incoming.url = urlPath;
-    incoming.headers = {
-      host: 'localhost',
-      ...headers,
-      ...(rawBody !== undefined
-        ? { 'content-length': String(Buffer.byteLength(rawBody)) }
-        : {}),
-    };
-    if (rawBody !== undefined) incoming.push(rawBody);
-    incoming.push(null);
-
-    const res = new http.ServerResponse(incoming);
-    const chunks = [];
-    const origWrite = res.write.bind(res);
-    const origEnd = res.end.bind(res);
-
-    const finished = new Promise((resolve) => {
-      res.write = (chunk, encoding, cb) => {
-        if (chunk) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk, encoding));
-        return origWrite(chunk, encoding, cb);
-      };
-      res.end = (chunk, encoding, cb) => {
-        if (chunk) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk, encoding));
-        const ret = origEnd(chunk, encoding, cb);
-        resolve();
-        return ret;
-      };
-    });
-
-    app.handle(incoming, res, (err) => {
-      if (err) {
-        res.statusCode = err.status || 500;
-        res.end(JSON.stringify({ error: err.message }));
-      }
-    });
-
-    await finished;
-    const text = Buffer.concat(chunks).toString('utf8');
-    let json = null;
-    try {
-      json = JSON.parse(text);
-    } catch {
-      json = null;
-    }
-
-    return { status: res.statusCode, headers: res.getHeaders(), json };
-  };
-}
 
 test('SQLite creates all performance indexes on hot foreign-key and query columns', () => {
   const db = initDb(':memory:');
@@ -300,6 +239,153 @@ test('POST /api/events saves exact seat capacity (e.g. 150) and cover_image safe
     assert.equal(pub.status, 200);
     assert.equal(pub.json.events[0].seats_left, 150);
     assert.equal(pub.json.events[0].cover_image, SAMPLE_JPEG);
+  } finally {
+    db.close();
+  }
+});
+
+test('POST /api/payments/verify enforces atomic seat capacity and GET /api/events supports limit/offset pagination', async () => {
+  const fixedNow = Date.parse('2026-12-10T09:00:00Z');
+  const rzpSecret = 'rzp_test_secret_123';
+  const db = initDb(':memory:');
+  let orderCounter = 0;
+  const app = createApp({
+    db,
+    jwtSecret: TEST_SECRET,
+    razorpayKeyId: 'rzp_test_id_123',
+    razorpayKeySecret: rzpSecret,
+    createOrderFn: async ({ amountInRupees }) => ({
+      id: `order_${++orderCounter}`,
+      amount: amountInRupees * 100,
+      currency: 'INR',
+    }),
+    loginLimiter: createRateLimiter({ windowMs: 60_000, max: 50 }),
+    nowFn: () => fixedNow,
+  });
+  const req = createRawRequester(app);
+  try {
+    const org = await req('/api/auth/signup', {
+      method: 'POST',
+      body: {
+        role: 'organizer',
+        name: 'Paid Cap Org',
+        email: 'org@paidcap.local',
+        password: 'password123',
+        college: { name: 'Paid Cap College', city: 'Nellore' },
+      },
+    });
+
+    // Past event (excluded by SQL filter) + 2 future paid events
+    await req('/api/events', {
+      method: 'POST',
+      token: org.json.token,
+      body: {
+        name: 'Past Event',
+        venue: 'Hall 0',
+        starts_at: '2026-12-01T10:00:00Z',
+        ends_at: '2026-12-01T12:00:00Z',
+        price: 100,
+        capacity: 1,
+      },
+    });
+    const ev1 = await req('/api/events', {
+      method: 'POST',
+      token: org.json.token,
+      body: {
+        name: 'Single Seat Paid Event',
+        venue: 'Hall 1',
+        starts_at: '2026-12-15T10:00:00Z',
+        ends_at: '2026-12-15T12:00:00Z',
+        price: 250,
+        capacity: 1,
+      },
+    });
+    await req('/api/events', {
+      method: 'POST',
+      token: org.json.token,
+      body: {
+        name: 'Second Paid Event',
+        venue: 'Hall 2',
+        starts_at: '2026-12-20T10:00:00Z',
+        ends_at: '2026-12-20T12:00:00Z',
+        price: 300,
+        capacity: 5,
+      },
+    });
+
+    const s1 = await req('/api/auth/signup', {
+      method: 'POST',
+      body: { role: 'participant', name: 'Paid S1', email: 'ps1@cap.local', password: 'password123' },
+    });
+    const s2 = await req('/api/auth/signup', {
+      method: 'POST',
+      body: { role: 'participant', name: 'Paid S2', email: 'ps2@cap.local', password: 'password123' },
+    });
+
+    const paged = await req('/api/events?limit=1&offset=1', { token: s1.json.token });
+    assert.equal(paged.status, 200);
+    assert.equal(paged.json.events.length, 1);
+    assert.equal(paged.json.events[0].name, 'Second Paid Event');
+
+    const base = {
+      student_college: 'Paid Cap College',
+      college_address: 'Nellore',
+      id_card_image: SAMPLE_JPEG,
+      accept_declaration: true,
+    };
+    const r1 = await req(`/api/events/${ev1.json.event.id}/register`, {
+      method: 'POST',
+      token: s1.json.token,
+      body: { ...base, student_name: 'Paid S1', id_card_name: 'Paid S1', college_id_number: 'P-1' },
+    });
+    const r2 = await req(`/api/events/${ev1.json.event.id}/register`, {
+      method: 'POST',
+      token: s2.json.token,
+      body: { ...base, student_name: 'Paid S2', id_card_name: 'Paid S2', college_id_number: 'P-2' },
+    });
+
+    await req(`/api/organizer/events/${ev1.json.event.id}/review-bulk`, {
+      method: 'POST',
+      token: org.json.token,
+      body: { ids: [r1.json.registration.id, r2.json.registration.id] },
+    });
+
+    // Both students create Razorpay orders while the single seat is open
+    const o1 = await req(`/api/registrations/${r1.json.registration.id}/pay`, { method: 'POST', token: s1.json.token });
+    const o2 = await req(`/api/registrations/${r2.json.registration.id}/pay`, { method: 'POST', token: s2.json.token });
+    assert.equal(o1.status, 200);
+    assert.equal(o2.status, 200);
+
+    const sign = (orderId, payId) =>
+      crypto.createHmac('sha256', rzpSecret).update(`${orderId}|${payId}`).digest('hex');
+
+    // First payment verification takes the last seat
+    const v1 = await req('/api/payments/verify', {
+      method: 'POST',
+      token: s1.json.token,
+      body: {
+        registration_id: r1.json.registration.id,
+        razorpay_order_id: o1.json.order_id,
+        razorpay_payment_id: 'pay_1',
+        razorpay_signature: sign(o1.json.order_id, 'pay_1'),
+      },
+    });
+    assert.equal(v1.status, 200);
+    assert.equal(v1.json.registration.status, 'confirmed');
+
+    // Second concurrent paid confirmation hits 409 because capacity is now full
+    const v2 = await req('/api/payments/verify', {
+      method: 'POST',
+      token: s2.json.token,
+      body: {
+        registration_id: r2.json.registration.id,
+        razorpay_order_id: o2.json.order_id,
+        razorpay_payment_id: 'pay_2',
+        razorpay_signature: sign(o2.json.order_id, 'pay_2'),
+      },
+    });
+    assert.equal(v2.status, 409);
+    assert.match(v2.json.error, /full/i);
   } finally {
     db.close();
   }

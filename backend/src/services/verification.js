@@ -181,6 +181,7 @@ export function evaluateRegistration({
   details,
   aiResult,
   db,
+  otherRegistrations,
   eventId,
   userId,
   imgHash,
@@ -233,11 +234,13 @@ export function evaluateRegistration({
     flags.push('College ID number looks invalid');
   }
 
-  const others = db
-    .prepare(
-      'SELECT college_id_number, student_college, id_image_hash FROM registrations WHERE event_id = ? AND user_id != ?'
-    )
-    .all(eventId, userId);
+  const others = Array.isArray(otherRegistrations)
+    ? otherRegistrations
+    : db
+        .prepare(
+          'SELECT college_id_number, student_college, id_image_hash FROM registrations WHERE event_id = ? AND user_id != ?'
+        )
+        .all(eventId, userId);
 
   if (
     idKey(details.college_id_number) &&

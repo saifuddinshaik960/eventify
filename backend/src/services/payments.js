@@ -45,6 +45,38 @@ export function verifyRazorpaySignature({
 }
 
 /**
+ * Verifies a Razorpay webhook `X-Razorpay-Signature` header against exact raw body bytes
+ * using constant-time HMAC SHA-256 comparison.
+ */
+export function verifyWebhookSignature({ rawBody, signature, webhookSecret }) {
+  if (
+    rawBody === undefined ||
+    rawBody === null ||
+    typeof signature !== 'string' ||
+    !signature.trim() ||
+    typeof webhookSecret !== 'string' ||
+    !webhookSecret.trim()
+  ) {
+    return false;
+  }
+
+  const bodyBuf = Buffer.isBuffer(rawBody) ? rawBody : Buffer.from(String(rawBody), 'utf8');
+  const expected = crypto
+    .createHmac('sha256', webhookSecret.trim())
+    .update(bodyBuf)
+    .digest('hex');
+
+  const expectedBuf = Buffer.from(expected, 'utf8');
+  const givenBuf = Buffer.from(signature.trim(), 'utf8');
+
+  if (expectedBuf.length !== givenBuf.length) {
+    return false;
+  }
+
+  return crypto.timingSafeEqual(expectedBuf, givenBuf);
+}
+
+/**
  * Creates a Razorpay order via REST Basic Auth (amount in paise, currency INR).
  */
 export async function createRazorpayOrder({

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { api } from '../lib/api.js';
+import { API_BASE } from '../config.js';
+import { api, getToken } from '../lib/api.js';
 import { formatInr } from '../lib/format.js';
 import { usePollingFetch } from '../lib/usePollingFetch.js';
 import {
@@ -32,6 +33,8 @@ export default function ReviewStudents() {
     initialValue: { registrations: [] },
   });
   const registrations = regPayload?.registrations || [];
+  const customFields = regPayload?.custom_fields || [];
+  const customFieldLabels = new Map(customFields.map((f) => [f.id, f.label]));
   const [selectedIds, setSelectedIds] = useState([]);
   const [statusMsg, setStatusMsg] = useState('');
 
@@ -40,12 +43,20 @@ export default function ReviewStudents() {
   const [rowError, setRowError] = useState('');
   const [modalData, setModalData] = useState(null);
   const closeBtnRef = useRef(null);
+  const previousFocusRef = useRef(null);
+
+  const closeModal = () => {
+    setModalData(null);
+    const trigger = previousFocusRef.current;
+    previousFocusRef.current = null;
+    requestAnimationFrame(() => trigger?.focus?.());
+  };
 
   useEffect(() => {
     if (!modalData) return;
     closeBtnRef.current?.focus();
     const onKeyDown = (e) => {
-      if (e.key === 'Escape') setModalData(null);
+      if (e.key === 'Escape') closeModal();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
@@ -108,45 +119,80 @@ export default function ReviewStudents() {
 
   const openIdCard = async (reg) => {
     setRowError('');
+    previousFocusRef.current = document.activeElement;
     try {
       const data = await api(`/organizer/registrations/${reg.id}/id-card`);
       setModalData({ studentName: reg.student_name, image: data.image });
+    } catch (err) {
+      previousFocusRef.current = null;
+      setRowError(err.message);
+    }
+  };
+
+  const handleExportCsv = async () => {
+    setRowError('');
+    try {
+      const token = getToken();
+      const res = await fetch(`${API_BASE}/organizer/events/${id}/registrations.csv`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || 'Could not export CSV');
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `event-${id}-registrations.csv`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      setStatusMsg('Attendee CSV downloaded.');
     } catch (err) {
       setRowError(err.message);
     }
   };
 
   return (
-    <div className="max-w-container mx-auto px-6 py-14 flex flex-col gap-6">
-      <Link to="/organizer" className="text-label-md text-ink underline">
+    <div className="max-w-container mx-auto px-4 sm:px-6 py-10 sm:py-14 flex flex-col gap-6">
+      <Link to="/organizer" className="text-label-md text-ink underline self-start">
         Back to dashboard
       </Link>
 
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h1 className="text-page-title text-ink m-0">Review students</h1>
-        {tab === 'review' && needsReview.length > 0 && (
-          <div className="flex flex-wrap items-center gap-3">
-            <button
-              type="button"
-              onClick={() =>
-                setSelectedIds(
-                  chosenIds.length === pendingIds.length ? [] : pendingIds
-                )
-              }
-              className="btn-outline"
-            >
-              {chosenIds.length === pendingIds.length ? 'Clear selection' : 'Select all'}
+        <div className="flex flex-wrap items-center gap-3">
+          {registrations.length > 0 && (
+            <button type="button" onClick={handleExportCsv} className="btn-outline">
+              Export CSV
             </button>
-            <button
-              type="button"
-              disabled={!chosenIds.length}
-              onClick={handleBulkApprove}
-              className="btn-primary"
-            >
-              Approve selected ({chosenIds.length})
-            </button>
-          </div>
-        )}
+          )}
+          {tab === 'review' && needsReview.length > 0 && (
+            <>
+              <button
+                type="button"
+                onClick={() =>
+                  setSelectedIds(
+                    chosenIds.length === pendingIds.length ? [] : pendingIds
+                  )
+                }
+                className="btn-outline"
+              >
+                {chosenIds.length === pendingIds.length ? 'Clear selection' : 'Select all'}
+              </button>
+              <button
+                type="button"
+                disabled={!chosenIds.length}
+                onClick={handleBulkApprove}
+                className="btn-primary"
+              >
+                Approve selected ({chosenIds.length})
+              </button>
+            </>
+          )}
+        </div>
       </div>
 
       <div role="tablist" aria-label="Student review tabs" className="flex flex-wrap gap-2">
@@ -279,6 +325,44 @@ export default function ReviewStudents() {
                   )}
                 </dl>
 
+                {r.custom_responses &&
+                  typeof r.custom_responses === 'object' &&
+                  Object.keys(r.custom_responses).length > 0 && (
+                    <div className="rounded-md border border-outline-variant bg-surface-container p-4 flex flex-col gap-2">
+                      <h3 className="text-caption font-semibold uppercase tracking-wide text-body-light m-0">
+                        Custom registration answers
+                      </h3>
+                      <dl className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 m-0">
+                        {Object.entries(r.custom_responses).map(([key, val]) => {
+                          const label = customFieldLabels.get(key) || key;
+                          const display =
+                            typeof val === 'boolean' ? (val ? 'Yes' : 'No') : String(val);
+                          const isHttpUrl =
+                            typeof val === 'string' && /^https?:\/\//i.test(val);
+                          return (
+                            <div key={key}>
+                              <dt className="text-caption text-body-light">{label}</dt>
+                              <dd className="text-label-md text-ink m-0 break-words">
+                                {isHttpUrl ? (
+                                  <a
+                                    href={val}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="text-ink underline"
+                                  >
+                                    {display}
+                                  </a>
+                                ) : (
+                                  display
+                                )}
+                              </dd>
+                            </div>
+                          );
+                        })}
+                      </dl>
+                    </div>
+                  )}
+
                 {auto?.flags?.length > 0 && (
                   <ul className="pl-5 m-0 text-caption text-error flex flex-col gap-1">
                     {auto.flags.map((flag) => (
@@ -378,7 +462,10 @@ export default function ReviewStudents() {
           role="dialog"
           aria-modal="true"
           aria-labelledby="id-modal-title"
-          className="fixed inset-0 z-50 bg-ink/75 flex items-center justify-center p-6"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) closeModal();
+          }}
+          className="fixed inset-0 z-50 bg-ink/75 flex items-center justify-center p-4 sm:p-6"
         >
           <div className="card-surface p-6 max-w-lg w-full flex flex-col gap-4">
             <div className="flex items-center justify-between gap-4">
@@ -388,7 +475,7 @@ export default function ReviewStudents() {
               <button
                 ref={closeBtnRef}
                 type="button"
-                onClick={() => setModalData(null)}
+                onClick={closeModal}
                 className="btn-outline"
               >
                 Close

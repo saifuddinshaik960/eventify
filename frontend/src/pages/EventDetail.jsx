@@ -91,6 +91,12 @@ export default function EventDetail() {
                     </div>
                   )}
                 </dl>
+                {Array.isArray(event.custom_fields) && event.custom_fields.length > 0 && (
+                  <p className="text-caption text-body-light m-0 pt-2 border-t border-outline-variant">
+                    Registration questions:{' '}
+                    {event.custom_fields.map((f) => f.label).join(', ')}
+                  </p>
+                )}
               </div>
             </article>
 

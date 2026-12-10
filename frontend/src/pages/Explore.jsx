@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '../lib/api.js';
 import { normalizeCategory } from '../lib/format.js';
@@ -13,25 +13,77 @@ export default function Explore() {
   const [params, setParams] = useSearchParams();
   const [query, setQuery] = useState(params.get('q') || '');
   const [statusFilter, setStatusFilter] = useState('all');
-  const [priceFilter, setPriceFilter] = useState('all');
+  const [priceFilter, setPriceFilter] = useState(
+    params.get('price') === 'free' ? 'free' : params.get('price') === 'paid' ? 'paid' : 'all'
+  );
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [events, setEvents] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [isSearching, setIsSearching] = useState(false);
   const [error, setError] = useState('');
 
-  const loadEvents = (searchText = query) => {
-    setLoading(true);
+  const hasLoadedRef = useRef(false);
+  const abortRef = useRef(null);
+  const debounceRef = useRef(null);
+  const lastFetchedQueryRef = useRef(null);
+
+  const loadEvents = useCallback((searchText) => {
+    const trimmed = searchText.trim();
+    abortRef.current?.abort();
+    const ctrl = new AbortController();
+    abortRef.current = ctrl;
+    lastFetchedQueryRef.current = trimmed;
+
+    if (hasLoadedRef.current) {
+      setIsSearching(true);
+    } else {
+      setLoading(true);
+    }
     setError('');
-    api(`/events?q=${encodeURIComponent(searchText.trim())}`)
-      .then((data) => setEvents(data.events || []))
-      .catch((err) => setError(err.message))
-      .finally(() => setLoading(false));
-  };
+
+    api(`/events?q=${encodeURIComponent(trimmed)}`, { signal: ctrl.signal })
+      .then((data) => {
+        if (ctrl.signal.aborted) return;
+        hasLoadedRef.current = true;
+        setEvents(data.events || []);
+      })
+      .catch((err) => {
+        if (!ctrl.signal.aborted && err.name !== 'AbortError') {
+          setError(err.message);
+        }
+      })
+      .finally(() => {
+        if (!ctrl.signal.aborted) {
+          setLoading(false);
+          setIsSearching(false);
+        }
+      });
+  }, []);
 
   useEffect(() => {
-    const timer = setTimeout(() => loadEvents(query), 200);
-    return () => clearTimeout(timer);
-  }, [query]);
+    const trimmed = query.trim();
+    if (!hasLoadedRef.current && lastFetchedQueryRef.current === null) {
+      loadEvents(trimmed);
+      return () => {
+        abortRef.current?.abort();
+      };
+    }
+
+    if (lastFetchedQueryRef.current === trimmed) {
+      return undefined;
+    }
+
+    clearTimeout(debounceRef.current);
+    debounceRef.current = setTimeout(() => loadEvents(trimmed), 200);
+    return () => {
+      clearTimeout(debounceRef.current);
+    };
+  }, [query, loadEvents]);
+
+  useEffect(() => () => {
+    clearTimeout(debounceRef.current);
+    abortRef.current?.abort();
+  }, []);
 
   const categories = [...new Map(
     events
@@ -70,8 +122,11 @@ export default function Explore() {
   const handleSubmit = (e) => {
     e.preventDefault();
     const trimmed = query.trim();
+    clearTimeout(debounceRef.current);
     setParams(trimmed ? { q: trimmed } : {});
-    loadEvents(trimmed);
+    if (lastFetchedQueryRef.current !== trimmed) {
+      loadEvents(trimmed);
+    }
   };
 
   return (
@@ -80,8 +135,10 @@ export default function Explore() {
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h1 className="text-page-title text-ink m-0">Explore events</h1>
           {!loading && !error && (
-            <span className="text-label-md text-body-light">
-              {filtered.length} {filtered.length === 1 ? 'event' : 'events'}
+            <span className="text-label-md text-body-light" aria-live="polite">
+              {isSearching
+                ? 'Updating results…'
+                : `${filtered.length} ${filtered.length === 1 ? 'event' : 'events'}`}
             </span>
           )}
         </div>
